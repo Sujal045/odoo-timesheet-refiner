@@ -2,6 +2,7 @@ import {
   PROVIDERS,
   buildMessages,
   chatComplete,
+  keepTags,
   getSettings,
   hostToMatchPattern,
   listModels,
@@ -10,7 +11,7 @@ import {
 
 const $ = (sel) => document.querySelector(sel);
 const form = $('#form');
-const SAMPLE_NOTE = 'fixed grid totals wrong when uom is days, was rounding twice. added test + reviewed PR from colleague';
+const SAMPLE_NOTE = '[FIX] grid totals wrong when uom is days, was rounding twice. added test + reviewed PR from colleague';
 const SAMPLE_TITLE = 'Timesheet grid: wrong totals';
 let saved;
 let statusTimer;
@@ -152,12 +153,13 @@ async function runTest(provider, btn) {
     $(`#models-${provider}`).replaceChildren(...models.map((id) => Object.assign(document.createElement('option'), { value: id })));
     const model = $(`#model-${provider}`).value.trim() || PROVIDERS[provider].defaultModel;
     const started = performance.now();
-    const text = await chatComplete({
+    const raw = await chatComplete({
       provider,
       apiKey,
       model,
       messages: buildMessages({ text: SAMPLE_NOTE, taskTitle: SAMPLE_TITLE, settings: read() }),
     });
+    const text = keepTags(SAMPLE_NOTE, raw);
     const ms = Math.round(performance.now() - started);
     const listed = models.length && !models.includes(model) ? ` Note: "${model}" isn't in the model list for this key.` : '';
     show(`✓ ${model} answered in ${ms} ms (${models.length} models available).${listed}\n“${SAMPLE_NOTE}” →\n“${text}”`, 'ok');

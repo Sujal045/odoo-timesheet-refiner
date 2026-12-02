@@ -7,7 +7,9 @@ export const PROVIDERS = {
   gemini: {
     label: 'Google Gemini',
     baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai/',
-    defaultModel: 'gemini-3.5-flash-lite',
+    // Flash-Lite with minimal reasoning gave weak rewrites; the full Flash
+    // model ("-latest" alias, kept current by Google) does noticeably better.
+    defaultModel: 'gemini-flash-latest',
     keyUrl: 'https://aistudio.google.com/apikey',
     maxTokensParam: 'max_tokens',
     // hide image / audio / embedding models from the model picker
@@ -24,7 +26,7 @@ export const PROVIDERS = {
 };
 
 export const DEFAULT_SETTINGS = {
-  provider: 'gemini',
+  provider: 'groq', // gave the better rewrites in real use
   keys: { gemini: '', groq: '' },
   models: { gemini: '', groq: '' }, // '' means "use the provider default"
   maxChars: 200,
@@ -95,31 +97,64 @@ export class LlmError extends Error {
 // ---------------------------------------------------------------------------
 // Prompt
 
+// Used when the user hasn't written their own examples in Settings. Small
+// free-tier models follow examples far better than rules alone.
+export const BUILTIN_EXAMPLES = [
+  {
+    rough: '[DEV] Found issues in the security group. Fixed them by adapting it from the version 20.0 odoo version.',
+    polished: '[DEV] Identified and fixed issues in the security group by aligning its implementation with the Odoo 20.0 version.',
+  },
+  {
+    rough: '[Analysis] go through the code of sale_custom module to understand the delivery date flow, discussed with team',
+    polished: '[Analysis] Reviewed the sale_custom module code to understand the delivery date flow and discussed the findings with the team.',
+  },
+  {
+    rough: '[FIX] invoice report total wrong when discount, was using price_unit instead of price_subtotal. added test',
+    polished: '[FIX] Fixed incorrect invoice report totals when a discount is applied by using price_subtotal instead of price_unit; added a test.',
+  },
+];
+
+// Leading tags such as "[DEV] ", "[FIX][MIG] ", "[Analysis] ".
+const TAG_PREFIX = /^\s*((?:\[[^\]\n]{1,40}\]\s*)+)/;
+
+export function tagPrefix(text) {
+  const m = String(text || '').match(TAG_PREFIX);
+  return m ? m[1].trim().replace(/\]\s+\[/g, '] [') : '';
+}
+
+// Put the note's own tags back at the start of the suggestion, whatever the
+// model did with them (dropped, changed, duplicated).
+export function keepTags(original, suggestion) {
+  const prefix = tagPrefix(original);
+  if (!prefix) return suggestion;
+  const rest = String(suggestion || '').replace(TAG_PREFIX, '').trim();
+  return rest ? `${prefix} ${rest}` : prefix;
+}
+
 export function buildMessages({ text, taskTitle, previous, settings }) {
   const maxChars = Number(settings.maxChars) || DEFAULT_SETTINGS.maxChars;
   const system = [
-    'You polish timesheet descriptions for a software developer.',
-    'Rewrite the rough note into a clear, professional, concise timesheet description.',
+    'You are an editor who turns a software developer\'s rough timesheet notes into clear, professional work-log entries.',
+    'Rewrite the note so it reads like a well-written timesheet description: one fluent sentence, or two short sentences joined with "; ".',
     '',
     'Rules:',
-    '- Keep every fact and technical token exactly as written: task, ticket and PR numbers, module, model, field and function names, versions, URLs, people and customer names.',
-    '- Never add work, results or details that are not in the note. If the note is vague, stay vague.',
-    '- Start with an action verb in the past tense (for example "Fixed", "Implemented", "Investigated", "Reviewed", "Discussed").',
-    '- Fix spelling and grammar and remove filler words.',
+    '- If the note starts with tags in square brackets, such as [DEV], [FIX], [MIG], [IMP], [REF] or [Analysis], copy them unchanged at the very start of your answer. Never remove, add, translate or reorder tags.',
+    '- Keep every fact and technical identifier exactly as written: module, model, field and function names (for example cir_dod_product_customization), task, ticket and PR numbers, URLs, people and customer names.',
+    '- Never invent work, results or details that are not in the note.',
+    '- Start (after any tags) with a precise past-tense verb, for example Identified, Fixed, Implemented, Refactored, Investigated, Analyzed, Reviewed, Migrated, Tested, Discussed.',
+    '- Merge choppy sentences, remove repetition and filler (for example "the version 20.0 odoo version" becomes "Odoo 20.0"), and fix spelling, grammar and capitalization of product names (Odoo, PostgreSQL, GitHub).',
     '- Write in the same language as the note.',
-    '- If the note lists several activities, keep them all and join them on one line separated by "; ".',
     '- The task title, when given, is context only: do not repeat it unless the note refers to it.',
-    `- Output a single line of plain text of at most ${maxChars} characters: no line breaks, no markdown, no bullet points, no surrounding quotes, no preamble or explanation.`,
+    `- Output a single line of plain text of at most ${maxChars} characters: no line breaks, no markdown, no surrounding quotes, no preamble or explanation.`,
   ];
   const notes = (settings.styleNotes || '').trim();
   if (notes) system.push('', 'Additional style preferences from the user (follow them unless they conflict with the rules above):', notes);
 
   const messages = [{ role: 'system', content: system.join('\n') }];
-  for (const ex of settings.examples || []) {
-    if (ex.rough?.trim() && ex.polished?.trim()) {
-      messages.push({ role: 'user', content: formatNote(ex.rough.trim()) });
-      messages.push({ role: 'assistant', content: ex.polished.trim() });
-    }
+  const own = (settings.examples || []).filter((ex) => ex.rough?.trim() && ex.polished?.trim());
+  for (const ex of own.length ? own : BUILTIN_EXAMPLES) {
+    messages.push({ role: 'user', content: formatNote(ex.rough.trim()) });
+    messages.push({ role: 'assistant', content: ex.polished.trim() });
   }
   let content = formatNote(text, taskTitle);
   if (previous) content += `\n\nYour previous suggestion was: ${previous}\nWrite a different variant that still follows all the rules.`;
@@ -154,7 +189,7 @@ function reasoningParams(provider, model) {
   if (provider === 'groq' && m.includes('gpt-oss')) return { reasoning_effort: 'low', include_reasoning: false };
   if (provider === 'gemini') {
     if (/gemini-2\.5/.test(m)) return { reasoning_effort: 'none' };
-    if (/gemini-(\d|flash|pro)/.test(m)) return { reasoning_effort: 'minimal' };
+    if (/gemini-(\d|flash|pro)/.test(m)) return { reasoning_effort: 'low' };
   }
   return {};
 }
@@ -289,7 +324,7 @@ export async function refine({ text, taskTitle, previous }, settings, signal) {
         temperature: previous ? 0.8 : 0.3,
         signal,
       });
-      return { text: out, provider, providerLabel: PROVIDERS[provider].label, model };
+      return { text: keepTags(text, out), provider, providerLabel: PROVIDERS[provider].label, model };
     } catch (err) {
       lastError = err;
       if (!(err instanceof LlmError) || !FALLBACK_CODES.has(err.code)) break;

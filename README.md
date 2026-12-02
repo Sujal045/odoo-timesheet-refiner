@@ -2,7 +2,8 @@
 
 A small Chrome extension that turns rough Odoo timesheet notes into clear, professional descriptions, without copy-pasting into a chat.
 
-Type your rough note in a timesheet **Description** field, then click the ✨ chip at the right edge of the field or press **Ctrl+Shift+K**. A suggestion appears under the field:
+Type your rough note in a timesheet **Description** field, then click the ✨ chip just above the field's top-right corner (it appears once the note is 50+ characters) or press **Ctrl+Shift+K**. A suggestion appears under the field. Leading tags such as `[DEV]`, `[FIX]`, `[MIG]` or `[Analysis]` are always kept as you wrote them.
+
 
 | Action | How |
 |---|---|
@@ -33,12 +34,12 @@ To open settings later, click the extension's toolbar icon. After you edit the c
 
 ## Settings
 
-- **Provider and model.** Gemini (default model `gemini-3.5-flash-lite`) or Groq (default `openai/gpt-oss-120b`). Free-tier model names change often, so use **Test** to list what your key can use.
+- **Provider and model.** Groq (default provider, model `openai/gpt-oss-120b`) or Gemini (default model `gemini-flash-latest`). Free-tier model names change often, so use **Test** to list what your key can use.
 - **Fallback.** If the chosen provider is rate-limited or down, the other one is tried once, if it has a key.
 - **Writing style.**
   - Maximum length.
   - Free-form style notes.
-  - Up to three example pairs (rough → polished). Examples are the most effective way to get your own wording.
+  - Up to three example pairs (rough → polished). Examples are the most effective way to get your own wording. When you leave them empty, three built-in examples are used.
 - **Where it runs.** `*.odoo.com`, `localhost` and `127.0.0.1` are always included. Add other Odoo addresses, such as `mycompany.odoo.sh`, and Chrome asks for access to each.
 - **Shortcut.** Change it at `chrome://extensions/shortcuts`.
 
@@ -70,7 +71,7 @@ Two Odoo details the content script handles:
 ## Troubleshooting
 
 - **No ✨ chip.**
-  - The chip shows once the field holds at least 3 characters.
+  - The chip shows once the field holds at least 50 characters. For shorter notes, use the shortcut.
   - If the field is somewhere the extension doesn't recognise, use the shortcut; with the "any field" option on, it works in any text field.
   - Reload the Odoo tab after installing or updating the extension.
 - **"rejected the API key".** Re-copy the key into Settings and press **Test**.

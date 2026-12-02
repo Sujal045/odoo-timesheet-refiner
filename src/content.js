@@ -19,7 +19,7 @@
   window.__odooTimesheetRefiner = true;
 
   const CHIP_SIZE = 22;
-  const MIN_CHARS = 3;
+  const MIN_CHARS = 50; // below this there's usually nothing worth polishing
   // Elements that delimit "one record" in Odoo's DOM.
   const RECORD_SEL = '.o_data_row, .o_form_view, .o_timesheet_inline_form, .o_kanban_record, .modal-content';
   const ERROR_SETTINGS_CODES = new Set(['auth', 'no_key', 'model']);
@@ -546,9 +546,11 @@
     if (!ui || ui.chip.hidden || !activeField) return;
     const r = activeField.getBoundingClientRect();
     if (!r.width || !r.height) return hideChip();
-    const tall = activeField.tagName === 'TEXTAREA' && r.height > 40;
-    const top = tall ? r.top + 4 : r.top + (r.height - CHIP_SIZE) / 2;
-    ui.chip.style.left = `${Math.round(r.right - CHIP_SIZE - 4)}px`;
+    // Sit just outside the field, above its top-right corner, so the chip
+    // never covers what you're typing. Flip below when there's no room above.
+    let top = r.top - CHIP_SIZE - 3;
+    if (top < 4) top = r.bottom + 3;
+    ui.chip.style.left = `${Math.round(Math.min(r.right - CHIP_SIZE, window.innerWidth - CHIP_SIZE - 4))}px`;
     ui.chip.style.top = `${Math.round(top)}px`;
   }
 
