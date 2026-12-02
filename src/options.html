@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Odoo Timesheet Refiner — Settings</title>
+  <link rel="stylesheet" href="options.css">
+</head>
+<body>
+  <main>
+    <header>
+      <img src="../icons/48.png" alt="" width="40" height="40">
+      <div>
+        <h1>Odoo Timesheet Refiner</h1>
+        <p class="muted">Click into a timesheet description, then press the ✨ chip or <kbd id="shortcut">Ctrl+Shift+K</kbd>.
+          <a href="#" id="edit-shortcut">Change shortcut</a></p>
+      </div>
+    </header>
+
+    <form id="form" novalidate>
+      <section>
+        <h2>LLM provider</h2>
+        <div class="tabs" role="radiogroup" aria-label="Provider">
+          <label><input type="radio" name="provider" value="gemini"> Google Gemini</label>
+          <label><input type="radio" name="provider" value="groq"> Groq</label>
+        </div>
+
+        <div class="provider" data-provider="gemini">
+          <div class="field">
+            <label for="key-gemini">Gemini API key</label>
+            <div class="row">
+              <input id="key-gemini" type="password" autocomplete="off" spellcheck="false" placeholder="AIza…">
+              <button type="button" class="ghost" data-toggle="key-gemini">Show</button>
+            </div>
+            <p class="hint">Free key from <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a>.
+              On the free tier Google may use your prompts to improve its products, so avoid confidential client details.</p>
+          </div>
+          <div class="field">
+            <label for="model-gemini">Model</label>
+            <div class="row">
+              <input id="model-gemini" list="models-gemini" spellcheck="false">
+              <button type="button" data-test="gemini">Test</button>
+            </div>
+            <datalist id="models-gemini"></datalist>
+            <p class="hint">Leave empty for the default. <b>Test</b> checks the key, lists your models and runs a sample rewrite.</p>
+            <p class="result" data-result="gemini" hidden></p>
+          </div>
+        </div>
+
+        <div class="provider" data-provider="groq">
+          <div class="field">
+            <label for="key-groq">Groq API key</label>
+            <div class="row">
+              <input id="key-groq" type="password" autocomplete="off" spellcheck="false" placeholder="gsk_…">
+              <button type="button" class="ghost" data-toggle="key-groq">Show</button>
+            </div>
+            <p class="hint">Free key from <a href="https://console.groq.com/keys" target="_blank" rel="noopener">console.groq.com</a>.</p>
+          </div>
+          <div class="field">
+            <label for="model-groq">Model</label>
+            <div class="row">
+              <input id="model-groq" list="models-groq" spellcheck="false">
+              <button type="button" data-test="groq">Test</button>
+            </div>
+            <datalist id="models-groq"></datalist>
+            <p class="hint">Leave empty for the default. <b>Test</b> checks the key, lists your models and runs a sample rewrite.</p>
+            <p class="result" data-result="groq" hidden></p>
+          </div>
+        </div>
+
+        <label class="check"><input type="checkbox" id="fallback">
+          If the selected provider is rate-limited or down, try the other one (when it has a key)</label>
+      </section>
+
+      <section>
+        <h2>Writing style</h2>
+        <div class="field">
+          <label for="max-chars">Maximum length (characters)</label>
+          <input id="max-chars" type="number" min="60" max="1000" step="10" class="short">
+        </div>
+        <div class="field">
+          <label for="style-notes">Style notes <span class="muted">(optional)</span></label>
+          <textarea id="style-notes" rows="3" placeholder="e.g. Mention the Odoo version when I give it. Use “PR” instead of “pull request”. Keep it under 20 words."></textarea>
+        </div>
+        <div class="field">
+          <span class="label">Examples <span class="muted">(optional; the model copies their tone and format)</span></span>
+          <div id="examples"></div>
+        </div>
+      </section>
+
+      <section>
+        <h2>Where it runs</h2>
+        <p class="muted">Always on <code>*.odoo.com</code> and <code>localhost</code> / <code>127.0.0.1</code> (any port).</p>
+        <div class="field">
+          <label for="extra-hosts">Other Odoo addresses <span class="muted">(one per line)</span></label>
+          <textarea id="extra-hosts" rows="3" spellcheck="false" placeholder="mycompany.odoo.sh&#10;https://erp.example.com"></textarea>
+          <p class="hint">Chrome asks for permission to access each new address when you save.</p>
+        </div>
+        <label class="check"><input type="checkbox" id="shortcut-any">
+          Let the keyboard shortcut polish any focused text field on these sites, not only timesheet descriptions</label>
+      </section>
+
+      <footer>
+        <button type="submit" class="primary">Save</button>
+        <span id="status" role="status"></span>
+      </footer>
+    </form>
+  </main>
+  <script type="module" src="options.js"></script>
+</body>
+</html>

@@ -1,0 +1,50 @@
+{
+  "manifest_version": 3,
+  "name": "Odoo Timesheet Refiner",
+  "version": "0.1.0",
+  "description": "Polishes rough Odoo timesheet descriptions with an LLM (Gemini or Groq) and lets you accept, copy or dismiss the suggestion.",
+  "icons": {
+    "16": "icons/16.png",
+    "32": "icons/32.png",
+    "48": "icons/48.png",
+    "128": "icons/128.png"
+  },
+  "permissions": ["storage", "scripting"],
+  "host_permissions": [
+    "https://generativelanguage.googleapis.com/*",
+    "https://api.groq.com/*"
+  ],
+  "optional_host_permissions": ["https://*/*", "http://*/*"],
+  "background": {
+    "service_worker": "src/background.js",
+    "type": "module"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://*.odoo.com/*",
+        "http://localhost/*",
+        "http://127.0.0.1/*"
+      ],
+      "js": ["src/content.js"],
+      "run_at": "document_start"
+    }
+  ],
+  "commands": {
+    "refine-timesheet": {
+      "suggested_key": {
+        "default": "Ctrl+Shift+K",
+        "mac": "Command+Shift+K"
+      },
+      "description": "Refine the focused timesheet description"
+    }
+  },
+  "options_page": "src/options.html",
+  "action": {
+    "default_title": "Odoo Timesheet Refiner — settings",
+    "default_icon": {
+      "16": "icons/16.png",
+      "32": "icons/32.png"
+    }
+  }
+}
